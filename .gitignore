@@ -41,3 +41,16 @@ example
 # generated native folders
 /ios
 /android
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local files
+*.db
+*.sqlite
+*.sqlite3
+
+# OS
+Thumbs.db

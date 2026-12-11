@@ -1,18 +1,28 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { useEffect } from 'react';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { initializeDatabase } from '@/database/database';
 
-SplashScreen.preventAutoHideAsync();
+export default function RootLayout() {
+  useEffect(() => {
+    async function setupDatabase() {
+      try {
+        await initializeDatabase();
+        console.log('Marquee database initialized successfully.');
+      } catch (error) {
+        console.error('Database initialization failed:', error);
+      }
+    }
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+    setupDatabase();
+  }, []);
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+    <ThemeProvider value={DarkTheme}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="tabs" />
+        <Stack.Screen name="add" />
+      </Stack>
     </ThemeProvider>
   );
 }

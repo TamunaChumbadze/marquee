@@ -1,3 +1,4 @@
+
 import {
   TabList,
   TabListProps,
@@ -20,16 +21,20 @@ export default function AppTabs() {
 
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="index" href="/tabs/index" asChild>
-            <TabButton>Dashboard</TabButton>
+          <TabTrigger name="index" href="/tabs" asChild>
+            <TabButton>Home</TabButton>
           </TabTrigger>
 
           <TabTrigger name="library" href="/tabs/library" asChild>
             <TabButton>Library</TabButton>
           </TabTrigger>
 
-          <TabTrigger name="year" href="/tabs/year" asChild>
-            <TabButton>Year</TabButton>
+          <TabTrigger name="discover" href="/tabs/discover" asChild>
+            <TabButton>Discover</TabButton>
+          </TabTrigger>
+
+          <TabTrigger name="profile" href="/tabs/profile" asChild>
+            <TabButton>Profile</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>

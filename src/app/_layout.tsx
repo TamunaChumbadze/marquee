@@ -1,3 +1,4 @@
+
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { useEffect } from 'react';
 
@@ -22,6 +23,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="tabs" />
         <Stack.Screen name="add" />
+        <Stack.Screen name="year" />
       </Stack>
     </ThemeProvider>
   );

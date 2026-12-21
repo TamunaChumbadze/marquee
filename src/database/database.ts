@@ -25,18 +25,23 @@ export interface AddMediaInput {
   releaseDate?: string | null;
   overview?: string | null;
   posterPath?: string | null;
-  genres?: string[];
+  genres?: string | null;
   runtime?: number | null;
   firstAirDate?: string | null;
   lastAirDate?: string | null;
   numberOfSeasons?: number | null;
   numberOfEpisodes?: number | null;
+
   status?: LibraryStatus;
   rating?: number | null;
   isRatingPublic?: boolean;
   personalNote?: string | null;
   startedAt?: string | null;
   completedAt?: string | null;
+}
+
+export interface AddTMDBMediaInput extends AddMediaInput {
+  tmdbId: number;
 }
 
 // Initialize database
@@ -125,7 +130,7 @@ function generateId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-// CREATE: Add movie or series to Library
+// CREATE: Add manually entered movie or series
 
 export async function addMediaToLibrary(input: AddMediaInput) {
   const db = await getDatabase();
@@ -190,6 +195,118 @@ export async function addMediaToLibrary(input: AddMediaInput) {
   return libraryEntryId;
 }
 
+// CREATE: Add TMDB movie or series to Library
+
+export async function addTMDBMediaToLibrary(
+  input: AddTMDBMediaInput
+): Promise<{
+  libraryEntryId: string;
+  alreadyInLibrary: boolean;
+}> {
+  const db = await getDatabase();
+
+  let result: {
+    libraryEntryId: string;
+    alreadyInLibrary: boolean;
+  };
+
+  await db.withTransactionAsync(async () => {
+    const existingMedia = await db.getFirstAsync<{ id: string }>(
+      `SELECT id
+       FROM media
+       WHERE tmdbId = ? AND type = ?
+       LIMIT 1`,
+      input.tmdbId,
+      input.type
+    );
+
+    const mediaId = existingMedia?.id ?? generateId();
+
+    const existingEntry = await db.getFirstAsync<{ id: string }>(
+      `SELECT id
+       FROM library_entries
+       WHERE mediaId = ?
+       LIMIT 1`,
+      mediaId
+    );
+
+    if (existingEntry) {
+      result = {
+        libraryEntryId: existingEntry.id,
+        alreadyInLibrary: true,
+      };
+
+      return;
+    }
+
+    if (!existingMedia) {
+      await db.runAsync(
+        `INSERT INTO media (
+          id,
+          tmdbId,
+          source,
+          type,
+          title,
+          originalTitle,
+          releaseDate,
+          overview,
+          posterPath,
+          genres,
+          runtime,
+          firstAirDate,
+          lastAirDate,
+          numberOfSeasons,
+          numberOfEpisodes
+        ) VALUES (?, ?, 'tmdb', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        mediaId,
+        input.tmdbId,
+        input.type,
+        input.title.trim(),
+        input.originalTitle ?? null,
+        input.releaseDate ?? null,
+        input.overview ?? null,
+        input.posterPath ?? null,
+        JSON.stringify(input.genres ?? []),
+        input.runtime ?? null,
+        input.firstAirDate ?? null,
+        input.lastAirDate ?? null,
+        input.numberOfSeasons ?? null,
+        input.numberOfEpisodes ?? null
+      );
+    }
+
+    const libraryEntryId = generateId();
+
+    await db.runAsync(
+      `INSERT INTO library_entries (
+        id,
+        mediaId,
+        status,
+        rating,
+        isRatingPublic,
+        personalNote,
+        startedAt,
+        completedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      libraryEntryId,
+      mediaId,
+      input.status ?? 'planned',
+      input.rating ?? null,
+      input.isRatingPublic ? 1 : 0,
+      input.personalNote ?? null,
+      input.startedAt ?? null,
+      input.completedAt ?? null
+    );
+
+    result = {
+      libraryEntryId,
+      alreadyInLibrary: false,
+    };
+  });
+
+  return result!;
+}
+
 // READ: Get all Library entries
 
 export interface LibraryEntryWithMedia {
@@ -244,6 +361,148 @@ export async function getLibraryEntries(): Promise<LibraryEntryWithMedia[]> {
     INNER JOIN media m ON le.mediaId = m.id
     ORDER BY le.createdAt DESC;
   `);
+}
+
+// READ: Get one Library entry by ID
+
+export async function getLibraryEntryById(
+  libraryEntryId: string
+): Promise<LibraryEntryWithMedia | null> {
+  const db = await getDatabase();
+
+  const entry = await db.getFirstAsync<LibraryEntryWithMedia>(
+    `
+    SELECT
+      le.id AS libraryEntryId,
+      m.id AS mediaId,
+      m.type,
+      m.title,
+      m.originalTitle,
+      m.releaseDate,
+      m.overview,
+      m.posterPath,
+      m.genres,
+      m.runtime,
+      m.firstAirDate,
+      m.lastAirDate,
+      m.numberOfSeasons,
+      m.numberOfEpisodes,
+      le.status,
+      le.rating,
+      le.isRatingPublic,
+      le.personalNote,
+      le.startedAt,
+      le.completedAt
+    FROM library_entries le
+    INNER JOIN media m ON le.mediaId = m.id
+    WHERE le.id = ?
+    LIMIT 1;
+    `,
+    libraryEntryId
+  );
+
+  return entry ?? null;
+}
+
+// UPDATE: Edit media information
+
+export interface UpdateMediaInput {
+  type?: MediaType;
+  title?: string;
+  originalTitle?: string | null;
+  releaseDate?: string | null;
+  overview?: string | null;
+  posterPath?: string | null;
+  genres?: string[];
+  runtime?: number | null;
+  firstAirDate?: string | null;
+  lastAirDate?: string | null;
+  numberOfSeasons?: number | null;
+  numberOfEpisodes?: number | null;
+}
+
+export async function updateMedia(
+  mediaId: string,
+  updates: UpdateMediaInput
+) {
+  const db = await getDatabase();
+
+  const fields: string[] = [];
+  const values: (string | number | null)[] = [];
+
+  if ('type' in updates && updates.type !== undefined) {
+    fields.push('type = ?');
+    values.push(updates.type);
+  }
+
+  if ('title' in updates && updates.title !== undefined) {
+    fields.push('title = ?');
+    values.push(updates.title.trim());
+  }
+
+  if ('originalTitle' in updates) {
+    fields.push('originalTitle = ?');
+    values.push(updates.originalTitle ?? null);
+  }
+
+  if ('releaseDate' in updates) {
+    fields.push('releaseDate = ?');
+    values.push(updates.releaseDate ?? null);
+  }
+
+  if ('overview' in updates) {
+    fields.push('overview = ?');
+    values.push(updates.overview ?? null);
+  }
+
+  if ('posterPath' in updates) {
+    fields.push('posterPath = ?');
+    values.push(updates.posterPath ?? null);
+  }
+
+  if ('genres' in updates) {
+    fields.push('genres = ?');
+    values.push(JSON.stringify(updates.genres ?? []));
+  }
+
+  if ('runtime' in updates) {
+    fields.push('runtime = ?');
+    values.push(updates.runtime ?? null);
+  }
+
+  if ('firstAirDate' in updates) {
+    fields.push('firstAirDate = ?');
+    values.push(updates.firstAirDate ?? null);
+  }
+
+  if ('lastAirDate' in updates) {
+    fields.push('lastAirDate = ?');
+    values.push(updates.lastAirDate ?? null);
+  }
+
+  if ('numberOfSeasons' in updates) {
+    fields.push('numberOfSeasons = ?');
+    values.push(updates.numberOfSeasons ?? null);
+  }
+
+  if ('numberOfEpisodes' in updates) {
+    fields.push('numberOfEpisodes = ?');
+    values.push(updates.numberOfEpisodes ?? null);
+  }
+
+  if (fields.length === 0) {
+    return;
+  }
+
+  fields.push('updatedAt = CURRENT_TIMESTAMP');
+
+  await db.runAsync(
+    `UPDATE media
+     SET ${fields.join(', ')}
+     WHERE id = ?`,
+    ...values,
+    mediaId
+  );
 }
 
 // UPDATE: Edit personal Library information

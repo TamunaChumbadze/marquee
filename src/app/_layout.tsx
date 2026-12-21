@@ -23,7 +23,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="tabs" />
         <Stack.Screen name="add" />
-        <Stack.Screen name="year" />
+        <Stack.Screen name="title/[type]/[id]" />
       </Stack>
     </ThemeProvider>
   );

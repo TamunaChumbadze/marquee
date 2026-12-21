@@ -1,5 +1,6 @@
+
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -16,16 +17,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/theme';
-import { addMediaToLibrary } from '@/database/database';
-
-type MediaType = 'movie' | 'series';
-
-type LibraryStatus =
-  | 'planned'
-  | 'watching'
-  | 'completed'
-  | 'paused'
-  | 'dropped';
+import {
+  addMediaToLibrary,
+  getLibraryEntryById,
+  LibraryStatus,
+  MediaType,
+  updateLibraryEntry,
+  updateMedia,
+} from '@/database/database';
 
 const statuses: { label: string; value: LibraryStatus }[] = [
   { label: 'Planned', value: 'planned' },
@@ -38,6 +37,9 @@ const statuses: { label: string; value: LibraryStatus }[] = [
 export default function AddScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { editId } = useLocalSearchParams<{ editId?: string }>();
+
+  const isEditMode = Boolean(editId);
 
   const [type, setType] = useState<MediaType>('movie');
   const [title, setTitle] = useState('');
@@ -48,18 +50,113 @@ export default function AddScreen() {
   const [rating, setRating] = useState('');
   const [personalNote, setPersonalNote] = useState('');
   const [posterPath, setPosterPath] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
 
-  const hasUnsavedChanges =
-    type !== 'movie' ||
-    title.trim() !== '' ||
-    originalTitle.trim() !== '' ||
-    releaseDate.trim() !== '' ||
-    overview.trim() !== '' ||
-    status !== 'planned' ||
-    rating.trim() !== '' ||
-    personalNote.trim() !== '' ||
-    posterPath !== null;
+  const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(isEditMode);
+  const [initialData, setInitialData] = useState('');
+
+  useEffect(() => {
+    if (!editId) {
+      setIsLoading(false);
+      return;
+    }
+
+    let isActive = true;
+
+    async function loadEntry() {
+      if (!editId) return;
+
+      try {
+        setIsLoading(true);
+
+        const entry = await getLibraryEntryById(editId);
+
+        if (!isActive) return;
+
+        if (!entry) {
+          Alert.alert(
+            'Title not found',
+            'This Library entry could not be found.',
+            [{ text: 'OK', onPress: () => router.replace('/tabs/library') }]
+          );
+          return;
+        }
+
+        setType(entry.type);
+        setTitle(entry.title);
+        setOriginalTitle(entry.originalTitle ?? '');
+        setReleaseDate(
+          entry.type === 'movie'
+            ? entry.releaseDate ?? ''
+            : entry.firstAirDate ?? ''
+        );
+        setOverview(entry.overview ?? '');
+        setStatus(entry.status);
+        setRating(entry.rating !== null ? String(entry.rating) : '');
+        setPersonalNote(entry.personalNote ?? '');
+        setPosterPath(entry.posterPath);
+
+        setInitialData(
+          JSON.stringify({
+            type: entry.type,
+            title: entry.title,
+            originalTitle: entry.originalTitle ?? '',
+            releaseDate:
+              entry.type === 'movie'
+                ? entry.releaseDate ?? ''
+                : entry.firstAirDate ?? '',
+            overview: entry.overview ?? '',
+            status: entry.status,
+            rating: entry.rating !== null ? String(entry.rating) : '',
+            personalNote: entry.personalNote ?? '',
+            posterPath: entry.posterPath,
+          })
+        );
+      } catch (error) {
+        console.error('Failed to load entry for editing:', error);
+
+        Alert.alert(
+          'Loading failed',
+          'Could not load this title. Please try again.',
+          [{ text: 'OK', onPress: () => router.back() }]
+        );
+      } finally {
+        if (isActive) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadEntry();
+
+    return () => {
+      isActive = false;
+    };
+  }, [editId, router]);
+
+  const currentData = JSON.stringify({
+    type,
+    title,
+    originalTitle,
+    releaseDate,
+    overview,
+    status,
+    rating,
+    personalNote,
+    posterPath,
+  });
+
+  const hasUnsavedChanges = isEditMode
+    ? initialData !== '' && currentData !== initialData
+    : type !== 'movie' ||
+      title.trim() !== '' ||
+      originalTitle.trim() !== '' ||
+      releaseDate.trim() !== '' ||
+      overview.trim() !== '' ||
+      status !== 'planned' ||
+      rating.trim() !== '' ||
+      personalNote.trim() !== '' ||
+      posterPath !== null;
 
   function navigateAway() {
     if (router.canGoBack()) {
@@ -70,7 +167,7 @@ export default function AddScreen() {
   }
 
   function handleClose() {
-    if (isSaving) return;
+    if (isSaving || isLoading) return;
 
     if (!hasUnsavedChanges) {
       navigateAway();
@@ -95,9 +192,7 @@ export default function AddScreen() {
   }
 
   useEffect(() => {
-    if (Platform.OS !== 'android') {
-      return;
-    }
+    if (Platform.OS !== 'android') return;
 
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
@@ -108,14 +203,14 @@ export default function AddScreen() {
     );
 
     return () => subscription.remove();
-  }, [hasUnsavedChanges, isSaving]);
+  }, [hasUnsavedChanges, isSaving, isLoading]);
 
   async function handlePickPoster() {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
-        aspect: [2, 3],
+        aspect: [16, 9],
         quality: 0.85,
       });
 
@@ -164,28 +259,64 @@ export default function AddScreen() {
     try {
       setIsSaving(true);
 
-      await addMediaToLibrary({
-        type,
-        title: title.trim(),
-        originalTitle: originalTitle.trim() || null,
-        releaseDate: releaseDate.trim() || null,
-        overview: overview.trim() || null,
-        posterPath,
-        status,
-        rating: numericRating,
-        personalNote: personalNote.trim() || null,
-      });
+      if (isEditMode && editId) {
+        const entry = await getLibraryEntryById(editId);
 
-      Alert.alert(
-        'Added to Library',
-        `${title.trim()} has been successfully added to your Library.`,
-        [
-          {
-            text: 'OK',
-            onPress: navigateAway,
-          },
-        ]
-      );
+        if (!entry) {
+          throw new Error('Library entry not found.');
+        }
+
+        await updateMedia(entry.mediaId, {
+          type,
+          title: title.trim(),
+          originalTitle: originalTitle.trim() || null,
+          releaseDate: type === 'movie' ? releaseDate.trim() || null : null,
+          firstAirDate: type === 'series' ? releaseDate.trim() || null : null,
+          overview: overview.trim() || null,
+          posterPath,
+        });
+
+        await updateLibraryEntry(editId, {
+          status,
+          rating: numericRating,
+          personalNote: personalNote.trim() || null,
+        });
+
+        Alert.alert(
+          'Changes saved',
+          `${title.trim()} has been successfully updated.`,
+          [
+            {
+              text: 'OK',
+              onPress: navigateAway,
+            },
+          ]
+        );
+      } else {
+        await addMediaToLibrary({
+          type,
+          title: title.trim(),
+          originalTitle: originalTitle.trim() || null,
+          releaseDate: type === 'movie' ? releaseDate.trim() || null : null,
+          firstAirDate: type === 'series' ? releaseDate.trim() || null : null,
+          overview: overview.trim() || null,
+          posterPath,
+          status,
+          rating: numericRating,
+          personalNote: personalNote.trim() || null,
+        });
+
+        Alert.alert(
+          'Added to Library',
+          `${title.trim()} has been successfully added to your Library.`,
+          [
+            {
+              text: 'OK',
+              onPress: navigateAway,
+            },
+          ]
+        );
+      }
     } catch (error) {
       console.error('Failed to save media:', error);
 
@@ -196,6 +327,14 @@ export default function AddScreen() {
     } finally {
       setIsSaving(false);
     }
+  }
+
+  if (isLoading) {
+    return (
+      <View style={[styles.screen, styles.loadingContainer]}>
+        <Text style={styles.loadingText}>Loading title...</Text>
+      </View>
+    );
   }
 
   return (
@@ -212,10 +351,14 @@ export default function AddScreen() {
     >
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.heading}>Add to Library</Text>
+          <Text style={styles.heading}>
+            {isEditMode ? 'Edit Title' : 'Add to Library'}
+          </Text>
 
           <Text style={styles.subtitle}>
-            Add a movie or series to your personal cinema.
+            {isEditMode
+              ? 'Update your personal cinema entry.'
+              : 'Add a movie or series to your personal cinema.'}
           </Text>
         </View>
 
@@ -240,7 +383,7 @@ export default function AddScreen() {
           />
         ) : (
           <View style={styles.posterPlaceholder}>
-            <Text style={styles.posterPlaceholderIcon}>▧</Text>
+            <Text style={styles.posterPlaceholderIcon}>◇</Text>
             <Text style={styles.posterPlaceholderText}>
               No poster selected
             </Text>
@@ -266,9 +409,7 @@ export default function AddScreen() {
               activeOpacity={0.8}
               disabled={isSaving}
             >
-              <Text style={styles.removePosterText}>
-                Remove
-              </Text>
+              <Text style={styles.removePosterText}>Remove</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -405,7 +546,11 @@ export default function AddScreen() {
         disabled={isSaving}
       >
         <Text style={styles.saveButtonText}>
-          {isSaving ? 'Saving...' : 'Add to Library'}
+          {isSaving
+            ? 'Saving...'
+            : isEditMode
+              ? 'Save Changes'
+              : 'Add to Library'}
         </Text>
       </TouchableOpacity>
     </ScrollView>
@@ -419,6 +564,14 @@ const styles = StyleSheet.create({
   },
   container: {
     paddingHorizontal: 24,
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingText: {
+    color: Colors.dark.text,
+    fontSize: 15,
   },
   header: {
     flexDirection: 'row',
@@ -460,19 +613,19 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   posterSection: {
-    flexDirection: 'row',
+    width: '100%',
     alignItems: 'center',
-    gap: 16,
+    gap: 12,
   },
   posterPreview: {
-    width: 112,
-    height: 160,
+    width: '100%',
+    aspectRatio: 16 / 9,
     borderRadius: 12,
     backgroundColor: Colors.dark.surface,
   },
   posterPlaceholder: {
-    width: 112,
-    height: 160,
+    width: '100%',
+    aspectRatio: 16 / 9,
     borderRadius: 12,
     backgroundColor: Colors.dark.surface,
     borderWidth: 1,
@@ -491,7 +644,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   posterActions: {
-    flex: 1,
+    width: '100%',
     alignItems: 'flex-start',
     gap: 12,
   },

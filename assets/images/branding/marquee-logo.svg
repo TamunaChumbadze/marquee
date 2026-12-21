@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="600" viewBox="0 0 1800 600">
+
+<defs>
+  <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#A77BFF"/>
+    <stop offset=".48" stop-color="#793EFF"/>
+    <stop offset="1" stop-color="#5124B8"/>
+  </linearGradient>
+  <linearGradient id="doorlight" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFF9EF"/>
+    <stop offset="1" stop-color="#E7C7FF"/>
+  </linearGradient>
+  <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+    <feGaussianBlur stdDeviation="16" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+<!-- floating marquee canopy -->
+<path d="M300 92 L478 202 L300 310 L122 202 Z" fill="url(#violet)"/>
+<!-- outer illuminated wings -->
+<path d="M13 250 L74 214 L74 620 L13 654 Z" fill="url(#violet)"/>
+<path d="M94 204 L162 244 L162 608 L94 646 Z" fill="url(#violet)"/>
+<path d="M586 250 L525 214 L525 620 L586 654 Z" fill="url(#violet)"/>
+<path d="M506 204 L438 244 L438 608 L506 646 Z" fill="url(#violet)"/>
+<!-- dark inner passage -->
+<path d="M178 285 L300 360 L422 285 L422 666 L178 666 Z" fill="#0B0918"/>
+<!-- warm light from the open doorway -->
+<ellipse cx="512" cy="690" rx="142" ry="48" fill="#B77AFF" opacity=".25" filter="url(#glow)"/>
+<path d="M262 666 L262 590 Q474 542 300 542 Q550 542 338 590 L338 666 Z"
+      fill="url(#doorlight)" filter="url(#glow)"/>
+<path d="M300 542 V666" stroke="#FFFFFF" stroke-opacity=".45" stroke-width="3"/>
+
+<g transform="translate(0 0) scale(.72)"/>
+<text x="700" y="300" fill="#F2F0EA" font-family="Arial, Helvetica, sans-serif" font-size="132" font-weight="500" letter-spacing="20">MARQUEE</text>
+<text x="710" y="380" fill="#A98BDB" font-family="Arial, Helvetica, sans-serif" font-size="32" letter-spacing="10">YOUR CINEMA  |  YOUR STORIES</text>
+</svg>

@@ -1,5 +1,5 @@
 
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -10,55 +10,60 @@ export default function ProfileScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.header}>
-          <ThemedText type="title" style={styles.title}>
-            Profile
-          </ThemedText>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <View style={styles.header}>
+            <ThemedText type="title" style={styles.title}>
+              Profile
+            </ThemedText>
 
-          <ThemedText themeColor="textSecondary">
-            Your cinema identity.
-          </ThemedText>
-        </View>
-
-        <ThemedView type="backgroundElement" style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <ThemedText style={styles.avatarText}>M</ThemedText>
+            <ThemedText themeColor="textSecondary">
+              Your cinema identity.
+            </ThemedText>
           </View>
 
-          <ThemedText type="subtitle">
-            Movie Lover
-          </ThemedText>
+          <ThemedView type="backgroundElement" style={styles.profileCard}>
+            <View style={styles.avatar}>
+              <ThemedText style={styles.avatarText}>M</ThemedText>
+            </View>
 
-          <ThemedText themeColor="textSecondary">
-            Your personal cinema space.
-          </ThemedText>
-        </ThemedView>
+            <ThemedText type="subtitle">
+              Movie Lover
+            </ThemedText>
 
-        <View style={styles.statsContainer}>
-          <StatCard label="Movies" value="0" />
-          <StatCard label="Series" value="0" />
-          <StatCard label="Ratings" value="0" />
-        </View>
+            <ThemedText themeColor="textSecondary">
+              Your personal cinema space.
+            </ThemedText>
+          </ThemedView>
 
-        <ThemedView type="backgroundElement" style={styles.section}>
-          <ThemedText type="subtitle">
-            Your favorites
-          </ThemedText>
+          <View style={styles.statsContainer}>
+            <StatCard label="Movies" value="0" />
+            <StatCard label="Series" value="0" />
+            <StatCard label="Ratings" value="0" />
+          </View>
 
-          <ThemedText themeColor="textSecondary">
-            Your favorite movies and series will appear here.
-          </ThemedText>
-        </ThemedView>
+          <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedText type="subtitle">
+              Your favorites
+            </ThemedText>
 
-        <ThemedView type="backgroundElement" style={styles.section}>
-          <ThemedText type="subtitle">
-            Settings
-          </ThemedText>
+            <ThemedText themeColor="textSecondary">
+              Your favorite movies and series will appear here.
+            </ThemedText>
+          </ThemedView>
 
-          <ThemedText themeColor="textSecondary">
-            Appearance, language, notifications, privacy, and more.
-          </ThemedText>
-        </ThemedView>
+          <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedText type="subtitle">
+              Settings
+            </ThemedText>
+
+            <ThemedText themeColor="textSecondary">
+              Appearance, language, notifications, privacy, and more.
+            </ThemedText>
+          </ThemedView>
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -90,8 +95,11 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
+  },
+  scrollContent: {
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
+    paddingBottom: Spacing.five,
     gap: Spacing.five,
   },
   header: {

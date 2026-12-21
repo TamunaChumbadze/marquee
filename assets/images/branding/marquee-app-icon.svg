@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1A1035"/><stop offset="1" stop-color="#0F1420"/></linearGradient>
+  <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#A77BFF"/><stop offset="1" stop-color="#5124B8"/></linearGradient>
+  <filter id="tileglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+<rect x="4" y="4" width="1016" height="1016" rx="226" fill="none" stroke="url(#edge)" stroke-opacity=".5" stroke-width="5"/>
+<g transform="translate(0 0)">
+<defs>
+  <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#A77BFF"/>
+    <stop offset=".48" stop-color="#793EFF"/>
+    <stop offset="1" stop-color="#5124B8"/>
+  </linearGradient>
+  <linearGradient id="doorlight" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFF9EF"/>
+    <stop offset="1" stop-color="#E7C7FF"/>
+  </linearGradient>
+  <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+    <feGaussianBlur stdDeviation="16" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+<!-- floating marquee canopy -->
+<path d="M512 92 L690 202 L512 310 L334 202 Z" fill="url(#violet)"/>
+<!-- outer illuminated wings -->
+<path d="M225 250 L286 214 L286 620 L225 654 Z" fill="url(#violet)"/>
+<path d="M306 204 L374 244 L374 608 L306 646 Z" fill="url(#violet)"/>
+<path d="M798 250 L737 214 L737 620 L798 654 Z" fill="url(#violet)"/>
+<path d="M718 204 L650 244 L650 608 L718 646 Z" fill="url(#violet)"/>
+<!-- dark inner passage -->
+<path d="M390 285 L512 360 L634 285 L634 666 L390 666 Z" fill="#0B0918"/>
+<!-- warm light from the open doorway -->
+<ellipse cx="512" cy="690" rx="142" ry="48" fill="#B77AFF" opacity=".25" filter="url(#glow)"/>
+<path d="M474 666 L474 590 Q474 542 512 542 Q550 542 550 590 L550 666 Z"
+      fill="url(#doorlight)" filter="url(#glow)"/>
+<path d="M512 542 V666" stroke="#FFFFFF" stroke-opacity=".45" stroke-width="3"/>
+</g>
+</svg>

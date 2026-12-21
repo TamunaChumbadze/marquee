@@ -21,20 +21,20 @@ export default function AppTabs() {
 
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="index" href="/tabs" asChild>
-            <TabButton>Home</TabButton>
+          <TabTrigger name="home" href="/tabs/home" asChild>
+            <TabButton icon="⌂">Home</TabButton>
           </TabTrigger>
 
           <TabTrigger name="library" href="/tabs/library" asChild>
-            <TabButton>Library</TabButton>
+            <TabButton icon="▤">Library</TabButton>
           </TabTrigger>
 
           <TabTrigger name="discover" href="/tabs/discover" asChild>
-            <TabButton>Discover</TabButton>
+            <TabButton icon="⌕">Discover</TabButton>
           </TabTrigger>
 
           <TabTrigger name="profile" href="/tabs/profile" asChild>
-            <TabButton>Profile</TabButton>
+            <TabButton icon="♙">Profile</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -42,18 +42,34 @@ export default function AppTabs() {
   );
 }
 
-export function TabButton({
+function TabButton({
   children,
+  icon,
   isFocused,
   ref,
   ...props
-}: TabTriggerSlotProps) {
+}: TabTriggerSlotProps & { icon: string }) {
   return (
-    <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
+    <Pressable
+      {...props}
+      style={({ pressed }) => [
+        styles.tabButton,
+        pressed && styles.pressed,
+      ]}
+    >
       <ThemedView
         type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
         style={styles.tabButtonView}
       >
+        <ThemedText
+          style={[
+            styles.tabIcon,
+            { color: isFocused ? Colors.dark.accent : Colors.dark.textSecondary },
+          ]}
+        >
+          {icon}
+        </ThemedText>
+
         <ThemedText
           type="small"
           themeColor={isFocused ? 'text' : 'textSecondary'}
@@ -102,12 +118,21 @@ const styles = StyleSheet.create({
     marginRight: 'auto',
     color: Colors.dark.text,
   },
-  pressed: {
-    opacity: 0.7,
+  tabButton: {
+    flex: 1,
   },
   tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.two,
     borderRadius: Spacing.three,
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
+  tabIcon: {
+    fontSize: 20,
+    lineHeight: 24,
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });

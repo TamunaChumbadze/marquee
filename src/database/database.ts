@@ -4,6 +4,14 @@ import * as SQLite from 'expo-sqlite';
 const DATABASE_NAME = 'marquee.db';
 
 let database: SQLite.SQLiteDatabase | null = null;
+let initializationPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+const CURRENT_DATABASE_VERSION = 1;
+
+type DatabaseMigration = {
+  version: number;
+  migrate: (db: SQLite.SQLiteDatabase) => Promise<void>;
+};
 
 // Data types
 
@@ -51,67 +59,129 @@ export async function initializeDatabase() {
     return database;
   }
 
+  if (!initializationPromise) {
+    initializationPromise = openAndMigrateDatabase();
+  }
+
+  try {
+    return await initializationPromise;
+  } catch (error) {
+    initializationPromise = null;
+    throw error;
+  }
+}
+
+async function openAndMigrateDatabase(): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync(DATABASE_NAME);
 
-  await db.execAsync(`
-    PRAGMA foreign_keys = ON;
-
-    CREATE TABLE IF NOT EXISTS media (
-      id TEXT PRIMARY KEY NOT NULL,
-      tmdbId INTEGER,
-      source TEXT NOT NULL DEFAULT 'custom',
-      type TEXT NOT NULL CHECK (type IN ('movie', 'series')),
-      title TEXT NOT NULL,
-      originalTitle TEXT,
-      releaseDate TEXT,
-      overview TEXT,
-      posterPath TEXT,
-      genres TEXT,
-      runtime INTEGER,
-      firstAirDate TEXT,
-      lastAirDate TEXT,
-      numberOfSeasons INTEGER,
-      numberOfEpisodes INTEGER,
-      createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  try {
+    await db.execAsync('PRAGMA foreign_keys = ON;');
+    const foreignKeys = await db.getFirstAsync<{ foreign_keys: number }>(
+      'PRAGMA foreign_keys'
     );
+    if (foreignKeys?.foreign_keys !== 1) {
+      throw new Error('SQLite foreign key enforcement could not be enabled.');
+    }
 
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_media_tmdb
-    ON media (tmdbId, type)
-    WHERE tmdbId IS NOT NULL;
+    await migrateDatabase(db);
+    database = db;
+    console.log('Marquee database initialized successfully.');
+    return db;
+  } catch (error) {
+    await db.closeAsync();
+    throw error;
+  }
+}
 
-    CREATE TABLE IF NOT EXISTS library_entries (
-      id TEXT PRIMARY KEY NOT NULL,
-      mediaId TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'planned'
-        CHECK (status IN (
-          'planned',
-          'watching',
-          'completed',
-          'paused',
-          'dropped'
-        )),
-      rating REAL CHECK (rating IS NULL OR (rating >= 0 AND rating <= 10)),
-      isRatingPublic INTEGER NOT NULL DEFAULT 0,
-      personalNote TEXT,
-      startedAt TEXT,
-      completedAt TEXT,
-      createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+const databaseMigrations: DatabaseMigration[] = [
+  {
+    version: 1,
+    migrate: async (db) => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS media (
+          id TEXT PRIMARY KEY NOT NULL,
+          tmdbId INTEGER,
+          source TEXT NOT NULL DEFAULT 'custom',
+          type TEXT NOT NULL CHECK (type IN ('movie', 'series')),
+          title TEXT NOT NULL,
+          originalTitle TEXT,
+          releaseDate TEXT,
+          overview TEXT,
+          posterPath TEXT,
+          genres TEXT,
+          runtime INTEGER,
+          firstAirDate TEXT,
+          lastAirDate TEXT,
+          numberOfSeasons INTEGER,
+          numberOfEpisodes INTEGER,
+          createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
 
-      FOREIGN KEY (mediaId)
-        REFERENCES media(id)
-        ON DELETE CASCADE,
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_media_tmdb
+        ON media (tmdbId, type)
+        WHERE tmdbId IS NOT NULL;
 
-      UNIQUE (mediaId)
+        CREATE TABLE IF NOT EXISTS library_entries (
+          id TEXT PRIMARY KEY NOT NULL,
+          mediaId TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'planned'
+            CHECK (status IN (
+              'planned',
+              'watching',
+              'completed',
+              'paused',
+              'dropped'
+            )),
+          rating REAL CHECK (rating IS NULL OR (rating >= 0 AND rating <= 10)),
+          isRatingPublic INTEGER NOT NULL DEFAULT 0,
+          personalNote TEXT,
+          startedAt TEXT,
+          completedAt TEXT,
+          createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+          FOREIGN KEY (mediaId)
+            REFERENCES media(id)
+            ON DELETE CASCADE,
+
+          UNIQUE (mediaId)
+        );
+      `);
+    },
+  },
+];
+
+async function migrateDatabase(db: SQLite.SQLiteDatabase) {
+  const result = await db.getFirstAsync<{ user_version: number }>(
+    'PRAGMA user_version'
+  );
+  let currentVersion = result?.user_version ?? 0;
+
+  if (currentVersion > CURRENT_DATABASE_VERSION) {
+    throw new Error(
+      `Database version ${currentVersion} is newer than supported version ${CURRENT_DATABASE_VERSION}.`
     );
-  `);
+  }
 
-  database = db;
+  for (const migration of databaseMigrations) {
+    if (migration.version <= currentVersion) {
+      continue;
+    }
 
-  console.log('Marquee database initialized successfully.');
+    await db.withTransactionAsync(async () => {
+      await migration.migrate(db);
+      await db.execAsync(`PRAGMA user_version = ${migration.version};`);
+    });
 
-  return db;
+    currentVersion = migration.version;
+  }
+
+  if (currentVersion !== CURRENT_DATABASE_VERSION) {
+    throw new Error(
+      `Database migration incomplete: expected version ${CURRENT_DATABASE_VERSION}, received ${currentVersion}.`
+    );
+  }
 }
 
 // Get database connection
